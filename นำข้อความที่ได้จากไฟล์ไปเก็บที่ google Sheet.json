@@ -1,0 +1,343 @@
+{
+  "name": "นำข้อความที่ได้จากไฟล์ไปเก็บที่ google Sheet",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "batch": false
+        }
+      },
+      "type": "n8n-nodes-base.mistralAi",
+      "typeVersion": 1,
+      "position": [
+        384,
+        -112
+      ],
+      "id": "675a2610-8441-40bf-8ad6-571465059fda",
+      "name": "Extract text",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "kBLB0R72zrsIGCf7",
+          "name": "Mistral Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1MzDhpQf6MbO_ZZ8XkcoFtSomVb2H_ba8",
+          "mode": "id"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -464,
+        -112
+      ],
+      "id": "184bd1de-84e9-429d-bf52-ad467321d135",
+      "name": "Google Drive Trigger",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "xBXCPTGoyFXq7VNA",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "returnAll": true,
+        "filter": {
+          "folderId": {
+            "__rl": true,
+            "value": "1MzDhpQf6MbO_ZZ8XkcoFtSomVb2H_ba8",
+            "mode": "id"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -240,
+        -112
+      ],
+      "id": "fe5b5016-4bb6-4d42-8179-fc49e7670b53",
+      "name": "Search files and folders",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "xBXCPTGoyFXq7VNA",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{$json.id}}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        176,
+        -112
+      ],
+      "id": "35d23c4e-c208-4fda-ab79-b3edfd201ae3",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "xBXCPTGoyFXq7VNA",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "for (const item of $input.all()) {\n  // 1. ดึงชื่อไฟล์ต้นฉบับ\n  let originalName = \"Extracted_Document\";\n  if (item.binary && item.binary.data && item.binary.data.fileName) {\n    let oldName = item.binary.data.fileName;\n    originalName = oldName.substring(0, oldName.lastIndexOf('.')) || oldName;\n  }\n\n  // 2. ดึงข้อความจาก Mistral\n  let pureText = \"\";\n  if (item.json && item.json.pages && Array.isArray(item.json.pages)) {\n    pureText = item.json.pages.map(page => page.markdown || \"\").join('\\n\\n');\n  } else {\n    pureText = item.json.text || item.json.message?.content || JSON.stringify(item.json);\n  }\n\n  // 3. จัดหน้าข้อมูลให้อยู่ในรูป JSON Object สำหรับส่งให้ Google Sheets\n  item.json = {\n    \"ชื่อไฟล์\": originalName,\n    \"ข้อความที่ถอดได้\": pureText.replace(/[*#_`]/g, ''), // ลบสัญลักษณ์จัดหน้าของ AI\n    \"วันที่ประมวลผล\": new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })\n  };\n  \n  // ลบข้อมูล Binary ออกเพื่อไม่ให้หนักระบบตอนส่งเข้า Sheets\n  delete item.binary; \n}\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        592,
+        -112
+      ],
+      "id": "fc635f9d-8f0e-4ea6-8c58-6ec8318ee33b",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -32,
+        -112
+      ],
+      "id": "bfe3a8c9-7cda-4f01-8789-a466d2b0e58d",
+      "name": "Wait",
+      "webhookId": "3c489bd5-adbc-4058-8dc3-75820a539c1d"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1-KpoidWLp2QaecwW6Xc2jQoH9sI4DjxrUX490plyAtM",
+          "mode": "list",
+          "cachedResultName": "output_ocr",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-KpoidWLp2QaecwW6Xc2jQoH9sI4DjxrUX490plyAtM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-KpoidWLp2QaecwW6Xc2jQoH9sI4DjxrUX490plyAtM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ชื่อไฟล์": "={{ $json[\"ชื่อไฟล์\"] }}",
+            "ข้อความที่ถอดได้": "={{ $json[\"ข้อความที่ถอดได้\"] }}",
+            "วันที่ประมวลผล": "={{ $json[\"วันที่ประมวลผล\"] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ชื่อไฟล์",
+              "displayName": "ชื่อไฟล์",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ข้อความที่ถอดได้",
+              "displayName": "ข้อความที่ถอดได้",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "วันที่ประมวลผล",
+              "displayName": "วันที่ประมวลผล",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1024,
+        -112
+      ],
+      "id": "71b54bc9-c7ee-401c-b170-98170615a1da",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "9O3eHYCrqrT7kQBP",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "clear",
+        "documentId": {
+          "__rl": true,
+          "value": "1-KpoidWLp2QaecwW6Xc2jQoH9sI4DjxrUX490plyAtM",
+          "mode": "list",
+          "cachedResultName": "output_ocr",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-KpoidWLp2QaecwW6Xc2jQoH9sI4DjxrUX490plyAtM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-KpoidWLp2QaecwW6Xc2jQoH9sI4DjxrUX490plyAtM/edit#gid=0"
+        },
+        "clear": "specificRange",
+        "range": "A2:K10"
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        800,
+        -112
+      ],
+      "id": "329e0eda-c3e8-469d-a0b1-1718bae4e0c1",
+      "name": "Clear sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "9O3eHYCrqrT7kQBP",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Extract text": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Clear sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear sheet": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "d365add6-f96b-4b38-aec9-dbe4bcf106f0",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5f94a334c6c6abb885e057d4332c357061687b856911e40a297d603671479e46"
+  },
+  "nodeGroups": [],
+  "id": "s57pOUzQ15zgXYT4",
+  "tags": []
+}

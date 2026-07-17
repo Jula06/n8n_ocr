@@ -1,0 +1,305 @@
+{
+  "name": "นำตาราง google Sheet ไปใส่ในเอกสาร google doc",
+  "nodes": [
+    {
+      "parameters": {
+        "folderId": "1w93qasJC2sNftokvMLoKYOhqCifsCUos",
+        "title": "=รายงาน OCR - {{ $json[\"ชื่อไฟล์\"] }}"
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1088,
+        96
+      ],
+      "id": "7c5f2678-4635-49ed-8071-f169bd349a20",
+      "name": "Create a document1",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "kcJYJhCYsGMAPRVz",
+          "name": "Google Docs OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 3
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1280,
+        96
+      ],
+      "id": "c9303025-af2c-442a-8a16-2c0721b48502",
+      "name": "Wait for Google Docs1",
+      "webhookId": "fa6375d1-03d7-459f-883d-739c579399ca"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $('Create a document1').item.json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "insert",
+              "locationChoice": "location",
+              "text": "=🧾 รายงานสรุปข้อมูลจากการ OCR\n\n• ชื่อไฟล์ต้นฉบับ: {{ $('Code in JavaScript4').item.json[\"ชื่อไฟล์\"] }}\n• วันที่ประมวลผล: {{ $('Code in JavaScript4').item.json[\"วันที่ประมวลผล\"] }}\n\n--------------------------------------------\n📝 ข้อความที่ถอดได้จากไฟล์:\n\n{{ $('Code in JavaScript4').item.json[\"ข้อความที่ถอดได้\"] }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1472,
+        96
+      ],
+      "id": "ed9f91ca-5029-4e1e-877f-313a65f3b1e7",
+      "name": "Update a document1",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "kcJYJhCYsGMAPRVz",
+          "name": "Google Docs OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "batch": false
+        }
+      },
+      "type": "n8n-nodes-base.mistralAi",
+      "typeVersion": 1,
+      "position": [
+        672,
+        96
+      ],
+      "id": "98d37945-c2d3-41cd-a48c-cb41173191a9",
+      "name": "Extract text3",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "kBLB0R72zrsIGCf7",
+          "name": "Mistral Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1MzDhpQf6MbO_ZZ8XkcoFtSomVb2H_ba8",
+          "mode": "id"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        96
+      ],
+      "id": "6eae9da4-2af4-41d2-b4ff-aac18b97a96b",
+      "name": "Google Drive Trigger3",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "xBXCPTGoyFXq7VNA",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "returnAll": true,
+        "filter": {
+          "folderId": {
+            "__rl": true,
+            "value": "1MzDhpQf6MbO_ZZ8XkcoFtSomVb2H_ba8",
+            "mode": "id"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        48,
+        96
+      ],
+      "id": "8e86ae6b-f894-4869-9920-1fbc67450e54",
+      "name": "Search files and folders3",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "xBXCPTGoyFXq7VNA",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{$json.id}}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        464,
+        96
+      ],
+      "id": "99cd1d90-6457-424b-9378-b3da6ab4b817",
+      "name": "Download file3",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "xBXCPTGoyFXq7VNA",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "for (const item of $input.all()) {\n  // 1. ดึงชื่อไฟล์ต้นฉบับ\n  let originalName = \"Extracted_Document\";\n  if (item.binary && item.binary.data && item.binary.data.fileName) {\n    let oldName = item.binary.data.fileName;\n    originalName = oldName.substring(0, oldName.lastIndexOf('.')) || oldName;\n  }\n\n  // 2. ดึงข้อความจาก Mistral\n  let pureText = \"\";\n  if (item.json && item.json.pages && Array.isArray(item.json.pages)) {\n    pureText = item.json.pages.map(page => page.markdown || \"\").join('\\n\\n');\n  } else {\n    pureText = item.json.text || item.json.message?.content || JSON.stringify(item.json);\n  }\n\n  // 3. จัดหน้าข้อมูลให้อยู่ในรูป JSON Object สำหรับส่งให้ Google Docs\n  item.json = {\n    \"ชื่อไฟล์\": originalName,\n    \"ข้อความที่ถอดได้\": pureText.replace(/[*#_`]/g, ''),\n    \"วันที่ประมวลผล\": new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })\n  };\n  \n  delete item.binary; \n}\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        96
+      ],
+      "id": "5c4b9144-8556-4f33-8c81-237d10e5ff3e",
+      "name": "Code in JavaScript4"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        256,
+        96
+      ],
+      "id": "598bd69f-5446-4ac3-a995-9b29fd35c892",
+      "name": "Wait3",
+      "webhookId": "3c489bd5-adbc-4058-8dc3-75820a539c1d"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Create a document1": {
+      "main": [
+        [
+          {
+            "node": "Wait for Google Docs1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Google Docs1": {
+      "main": [
+        [
+          {
+            "node": "Update a document1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract text3": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Drive Trigger3": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders3": {
+      "main": [
+        [
+          {
+            "node": "Wait3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file3": {
+      "main": [
+        [
+          {
+            "node": "Extract text3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript4": {
+      "main": [
+        [
+          {
+            "node": "Create a document1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait3": {
+      "main": [
+        [
+          {
+            "node": "Download file3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "435d676b-7b09-49c7-aa3f-caee1408dee7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5f94a334c6c6abb885e057d4332c357061687b856911e40a297d603671479e46"
+  },
+  "nodeGroups": [],
+  "id": "ikm04OWeTjkaC4Fz",
+  "tags": []
+}

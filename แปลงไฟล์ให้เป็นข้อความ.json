@@ -1,0 +1,252 @@
+{
+  "name": "แปลงไฟล์ให้เป็นข้อความ",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "batch": false
+        }
+      },
+      "type": "n8n-nodes-base.mistralAi",
+      "typeVersion": 1,
+      "position": [
+        288,
+        -288
+      ],
+      "id": "830f62c0-aa7d-4f2e-8296-144aa7bf227c",
+      "name": "Extract text",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "kBLB0R72zrsIGCf7",
+          "name": "Mistral Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1MzDhpQf6MbO_ZZ8XkcoFtSomVb2H_ba8",
+          "mode": "id"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -288
+      ],
+      "id": "952ff905-6d1a-46cf-85dc-f43a6026d131",
+      "name": "Google Drive Trigger",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "xBXCPTGoyFXq7VNA",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "returnAll": true,
+        "filter": {
+          "folderId": {
+            "__rl": true,
+            "value": "1MzDhpQf6MbO_ZZ8XkcoFtSomVb2H_ba8",
+            "mode": "id"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -336,
+        -288
+      ],
+      "id": "ff6313f8-14c9-4856-bea3-e7f52fe70304",
+      "name": "Search files and folders",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "xBXCPTGoyFXq7VNA",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{$json.id}}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        80,
+        -288
+      ],
+      "id": "2f92b2b3-c7fd-4a11-88f1-774424632db6",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "xBXCPTGoyFXq7VNA",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "name": "=Extracted_Text_{{$now.format('yyyyMMdd_HHmmss')}}.txt",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive",
+          "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1xAb6LAzaLCTkyrUwhHCInWq4Ut4syfta",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        704,
+        -288
+      ],
+      "id": "25bab3b8-6524-473c-bc2e-3a734c7c0516",
+      "name": "Upload file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "xBXCPTGoyFXq7VNA",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "for (const item of $input.all()) {\n  \n  // --- ส่วนที่ 1: ดึงชื่อไฟล์ต้นฉบับ ---\n  // หาชื่อไฟล์เดิมที่ส่งมาจากโหนด Download File (ถ้ามี)\n  let originalName = \"Extracted_Document\";\n  if (item.binary && item.binary.data && item.binary.data.fileName) {\n    let oldName = item.binary.data.fileName;\n    // ตัดนามสกุลไฟล์เก่าทิ้ง (เช่น .pdf, .jpg)\n    originalName = oldName.substring(0, oldName.lastIndexOf('.')) || oldName;\n  }\n  let newFileName = `${originalName}.txt`;\n\n  // --- ส่วนที่ 2: ดึงเฉพาะตัวอักษรของ Mistral OCR ---\n  let pureText = \"\";\n  \n  // ตรวจสอบว่า Mistral ส่งข้อมูลมาแบบ OCR (pages -> markdown) หรือไม่\n  if (item.json && item.json.pages && Array.isArray(item.json.pages)) {\n    let allPages = [];\n    for (let page of item.json.pages) {\n      if (page.markdown) allPages.push(page.markdown);\n    }\n    pureText = allPages.join('\\n\\n'); // นำข้อความทุกหน้ามาต่อกัน\n  } \n  // เผื่อกรณี Mistral ส่งมาเป็นข้อความแชทปกติ\n  else if (item.json && item.json.text) {\n    pureText = item.json.text;\n  } \n  else if (item.json && item.json.message && item.json.message.content) {\n    pureText = item.json.message.content;\n  } \n  else {\n    // ถ้าโครงสร้างแปลกไปจากนี้จริงๆ ให้ดึงข้อมูลก้อนดิบมาแสดง เพื่อไม่ให้ข้อมูลหาย\n    pureText = JSON.stringify(item.json, null, 2);\n  }\n\n  // --- ส่วนที่ 3: แพ็กตัวอักษรกลับเป็นไฟล์ .txt ---\n  // โค้ดนี้จะสร้างไฟล์ชื่อเดิม แต่อยู่ในรูปแบบ Text ส่งต่อไปให้ Google Drive\n  item.binary = item.binary || {};\n  item.binary.data = {\n    data: Buffer.from(pureText).toString('base64'),\n    mimeType: 'text/plain',\n    fileName: newFileName\n  };\n}\n\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        -288
+      ],
+      "id": "5a435193-f960-45b8-bc6c-9269dfd2ee69",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -128,
+        -288
+      ],
+      "id": "ea449a2b-e9bf-4738-9ed2-c4dc6bb4e577",
+      "name": "Wait",
+      "webhookId": "3c489bd5-adbc-4058-8dc3-75820a539c1d"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract text": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Upload file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "5c3409e5-a5ac-4c6c-b598-e10c1499d130",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5f94a334c6c6abb885e057d4332c357061687b856911e40a297d603671479e46"
+  },
+  "nodeGroups": [],
+  "id": "yduC5qj1JAn4I15k",
+  "tags": []
+}
